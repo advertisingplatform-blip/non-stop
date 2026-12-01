@@ -51610,5 +51610,39 @@
         "count": 8
       }
     ]
+  },
+  {
+    "timestamp": "2026-12-01T01:05:49.312Z",
+    "keywords": [
+      {
+        "word": "București",
+        "count": 8
+      },
+      {
+        "word": "privind",
+        "count": 8
+      },
+      {
+        "word": "României",
+        "count": 8
+      }
+    ]
+  },
+  {
+    "timestamp": "2026-12-01T02:00:34.998Z",
+    "keywords": [
+      {
+        "word": "București",
+        "count": 8
+      },
+      {
+        "word": "privind",
+        "count": 8
+      },
+      {
+        "word": "României",
+        "count": 8
+      }
+    ]
   }
 ]
