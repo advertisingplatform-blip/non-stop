@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulator Meta Webhook</title>
+<style>
+  *{box-sizing:border-box;font-family:system-ui,Arial}
+  body{background:#111827;color:#fff;display:flex;justify-content:center;padding:20px;margin:0}
+  .card{background:#1f2937;max-width:500px;width:100%;padding:24px;border-radius:16px}
+  h2{margin:0 0 6px} p{color:#9ca3af;font-size:14px}
+  label{font-size:13px;color:#d1d5db}
+  input,textarea{width:100%;padding:12px;border:1px solid #374151;background:#111827;color:#fff;border-radius:10px;font-size:16px;margin:6px 0 14px}
+  button{width:100%;padding:14px;background:#25D366;border:0;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;color:#000}
+  .log{background:#000;padding:12px;border-radius:10px;font-size:13px;white-space:pre-wrap;min-height:100px;margin-top:16px;color:#4ade80}
+  .warn{background:#fef3c7;color:#92400e;padding:12px;border-radius:10px;font-size:13px;margin:12px 0}
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>🧪 Simulator Meta → Webhook</h2>
+  <p>Simulează că utilizatorul a trimis un mesaj pe WhatsApp. Trimite același JSON ca Meta către GAS.</p>
+  <div class="warn">⚠️ Folosește pagina asta DOAR pentru teste. Șterge-o de pe GitHub când termini.</div>
+
+  <label>URL GAS / Worker (webhook)</label>
+  <input id="gasUrl" placeholder="https://script.google.com/macros/s/XXX/exec" />
+
+  <label>Număr de telefon care trimite (cum apare în WhatsApp)</label>
+  <input id="phone" value="40722123456" placeholder="40722123456" />
+
+  <label>Mesaj trimis (codul)</label>
+  <input id="msg" value="123456" placeholder="ex: 48291" />
+
+  <button onclick="trimite()">Trimite mesaj simulat → Webhook</button>
+
+  <div class="log" id="log">Aștept...</div>
+
+  <p style="font-size:12px;color:#6b7280">Flow de test: 1. Deschide pagina principală, generează un cod cu același număr → 2. Vino aici, pune același număr + același cod → 3. Trimite → 4. Pagina principală trebuie să arate OK în 4 secunde.</p>
+</div>
+
+<script>
+async function trimite(){
+  const gasUrl = document.getElementById("gasUrl").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const msg = document.getElementById("msg").value.trim();
+  const log = document.getElementById("log");
+
+  if(!gasUrl){ alert("Pune URL-ul GAS"); return; }
+
+  // EXACT payload-ul pe care il trimite Meta
+  const payloadMeta = {
+    object: "whatsapp_business_account",
+    entry: [{
+      id: "123456789",
+      changes: [{
+        value: {
+          messaging_product: "whatsapp",
+          metadata: { display_phone_number: "407XXXXXXXXX", phone_number_id: "12345" },
+          contacts: [{ profile: { name: "Test User" }, wa_id: phone }],
+          messages: [{
+            from: phone,
+            id: "wamid." + Date.now(),
+            timestamp: Math.floor(Date.now()/1000).toString(),
+            type: "text",
+            text: { body: msg }
+          }]
+        },
+        field: "messages"
+      }]
+    }]
+  };
+
+  log.textContent = "Se trimite...\n" + JSON.stringify(payloadMeta, null, 2);
+
+  try {
+    // Folosim text/plain ca sa evitam eroarea CORS de la Google
+    await fetch(gasUrl, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain" },
+      body: JSON.stringify(payloadMeta)
+    });
+    log.textContent += "\n\n✅ Trimis! Verifica in Sheet foaia Mesaje.\nDaca pagina principala nu arata OK in 4 secunde, verifica ca numarul si codul sa fie IDENTICE.";
+  } catch(e) {
+    log.textContent += "\n\n❌ Eroare: " + e.message;
+  }
+}
+</script>
+</body>
+</html>
