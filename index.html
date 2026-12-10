@@ -23,6 +23,8 @@
   .hidden{display:none}
   .cf-turnstile{display:flex;justify-content:center;margin:12px 0}
   .err{background:#fee2e2;color:#991b1b;padding:12px;border-radius:10px;text-align:center;font-weight:600;display:none;margin-top:12px}
+  .qr-box{text-align:center;margin:16px 0;display:none}
+  .qr-box img{width:190px;height:190px;border:10px solid #fff;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 </style>
 </head>
 <body>
@@ -49,6 +51,15 @@
     <div class="cod" id="codAfisat">------</div>
     <div class="timer" id="timer">03:00</div>
     <div class="small">Așteptăm mesajul tău...</div>
+  </div>
+
+  <!-- QR CODE - sub cod -->
+  <div class="qr-box" id="qrBox">
+    <p style="margin:0 0 8px;font-size:14px;color:#555;">Scanează cu telefonul sau apasă pe QR:</p>
+    <a id="qrLink" href="#" target="_blank" rel="noopener">
+      <img id="qrImg" src="" alt="QR WhatsApp">
+    </a>
+    <p style="font-size:12px;color:#888;margin:8px 0 0;">Se trimite către +40721221675</p>
   </div>
 
   <a class="wa" id="linkWa" href="#" target="_blank">Deschide WhatsApp și trimite codul</a>
@@ -120,7 +131,13 @@ async function genereazaCod(){
     document.getElementById("pas1").classList.add("hidden");
     document.getElementById("pas2").classList.remove("hidden");
     document.getElementById("codAfisat").innerText = codCurent;
-    document.getElementById("linkWa").href = "https://wa.me/" + NUMAR_WHATSAPP + "?text=" + encodeURIComponent(codCurent);
+    let waUrl = "https://wa.me/" + NUMAR_WHATSAPP + "?text=" + encodeURIComponent(codCurent);
+    document.getElementById("linkWa").href = waUrl;
+
+    // QR CODE - genereaza QR cu link WhatsApp + codul
+    document.getElementById("qrLink").href = waUrl;
+    document.getElementById("qrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=10&data=" + encodeURIComponent(waUrl);
+    document.getElementById("qrBox").style.display = "block";
 
     pornesteTimer();
     pornestePolling();
@@ -142,6 +159,7 @@ function pornesteTimer(){
       clearInterval(intervalTimer);
       clearInterval(intervalPoll);
       document.getElementById("codBox").style.display="none";
+      document.getElementById("qrBox").style.display="none";
       document.getElementById("expBox").style.display="block";
       document.getElementById("linkWa").style.display="none";
     }
@@ -162,6 +180,7 @@ function pornestePolling(){
         clearInterval(intervalPoll);
         clearInterval(intervalTimer);
         document.getElementById("codBox").style.display="none";
+        document.getElementById("qrBox").style.display="none";
         document.getElementById("linkWa").style.display="none";
         document.getElementById("okBox").style.display="block";
         // AICI poti sa faci redirect / sa deblochezi ce vrei tu
