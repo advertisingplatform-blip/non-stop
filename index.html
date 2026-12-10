@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Verificare WhatsApp</title>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <style>
   *{box-sizing:border-box;font-family:system-ui,Arial}
   body{background:#f0f2f5;display:flex;justify-content:center;padding:20px;margin:0}
@@ -20,21 +21,28 @@
   .small{font-size:13px;color:#777}
   a.wa{display:block;text-align:center;margin:12px 0;padding:12px;background:#25D366;color:#fff;text-decoration:none;border-radius:10px;font-weight:700}
   .hidden{display:none}
+  .cf-turnstile{display:flex;justify-content:center;margin:12px 0}
+  .err{background:#fee2e2;color:#991b1b;padding:12px;border-radius:10px;text-align:center;font-weight:600;display:none;margin-top:12px}
 </style>
 </head>
 <body>
 <div class="card" id="pas1">
   <h2>Verificare prin WhatsApp</h2>
   <p>Introdu numărul tău de WhatsApp. Îți generăm un cod pe care trebuie să ni-l trimiți înapoi.</p>
-  <input id="telefon" type="tel" placeholder="Ex: 0722 123 456" />
-  <button onclick="genereazaCod()">Generează codul</button>
+  <input id="telefon" type="tel" placeholder="Ex: 0722 123 456" autocomplete="tel" />
+  
+  <!-- Turnstile - verificare ca esti om, nu bot -->
+  <div class="cf-turnstile" data-sitekey="0x4AAAAAAGpqje2YfQv4wns-"></div>
+
+  <button id="btnGen" onclick="genereazaCod()">Generează codul</button>
+  <div class="err" id="errBox"></div>
   <p class="small">Numărul tău e folosit doar pentru verificare.</p>
 </div>
 
 <div class="card hidden" id="pas2">
   <h2>Trimite codul pe WhatsApp</h2>
   <p>Trimite codul de mai jos ca mesaj la numărul:</p>
-  <p style="font-size:20px;font-weight:700;text-align:center">+40 7XX XXX XXX</p>
+  <p style="font-size:20px;font-weight:700;text-align:center">+40 721 221 675</p>
 
   <div class="cod-box" id="codBox" style="display:block">
     <div class="small">CODUL TĂU</div>
@@ -52,12 +60,11 @@
 </div>
 
 <script>
-const GAS_URL = "PUNE_URL_TAU_GAS_AICI"; // ex: https://script.google.com/macros/s/XXX/exec
-const NUMAR_WHATSAPP = "407XXXXXXXXX"; // numarul tau, fara +, fara spatii - pentru linkul wa.me
+const API_URL = "https://WORKER-UL-TAU.nume.workers.dev/api"; // NU pui link GAS aici
+const NUMAR_WHATSAPP = "40721221675"; // numarul tau de Business, fara +, fara spatii
 const MINUTE = 3;
 
-let codCurent = "";
-let telefonCurent = "";
+let sessionIdCurent = "";
 let intervalPoll, intervalTimer;
 let secundeRamase = MINUTE * 60;
 
@@ -68,25 +75,60 @@ function normalizePhone(p){
   return t;
 }
 
+function arataEroare(msg){
+  const el = document.getElementById("errBox");
+  el.innerText = msg;
+  el.style.display = "block";
+}
+
 async function genereazaCod(){
   let telInput = document.getElementById("telefon").value.trim();
   if(telInput.length < 10){ alert("Introdu un număr valid"); return; }
-  telefonCurent = normalizePhone(telInput);
+  let telefonCurent = normalizePhone(telInput);
 
-  // Genereaza cod unic de 6 cifre
-  codCurent = Math.floor(100000 + Math.random()*900000).toString();
+  // Luam token-ul Turnstile - dovada ca esti om
+  const token = document.querySelector('[name="cf-turnstile-response"]')?.value;
+  if(!token){
+    arataEroare("Așteaptă să se termine verificarea 'Nu sunt robot' și încearcă din nou.");
+    return;
+  }
 
-  // Salveaza in Google Sheet
-  await fetch(GAS_URL + "?action=create&code=" + codCurent + "&phone=" + telefonCurent);
+  document.getElementById("btnGen").disabled = true;
+  document.getElementById("btnGen").innerText = "Se generează...";
 
-  // Afiseaza pasul 2
-  document.getElementById("pas1").classList.add("hidden");
-  document.getElementById("pas2").classList.remove("hidden");
-  document.getElementById("codAfisat").innerText = codCurent;
-  document.getElementById("linkWa").href = "https://wa.me/" + NUMAR_WHATSAPP + "?text=" + codCurent;
+  try{
+    // Cerem codul de la Worker prin POST, NU prin GET
+    // Nu generam codul aici, nu trimitem cod in clar nicaieri
+    let res = await fetch(API_URL, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: "create", phone: telefonCurent, turnstileToken: token})
+    });
+    let data = await res.json();
 
-  pornesteTimer();
-  pornestePolling();
+    if(data.error){
+      arataEroare(data.error);
+      document.getElementById("btnGen").disabled = false;
+      document.getElementById("btnGen").innerText = "Generează codul";
+      if(window.turnstile) turnstile.reset();
+      return;
+    }
+
+    sessionIdCurent = data.sessionId;
+    let codCurent = data.cod; // exista doar in memoria paginii, pentru afisare
+
+    document.getElementById("pas1").classList.add("hidden");
+    document.getElementById("pas2").classList.remove("hidden");
+    document.getElementById("codAfisat").innerText = codCurent;
+    document.getElementById("linkWa").href = "https://wa.me/" + NUMAR_WHATSAPP + "?text=" + encodeURIComponent(codCurent);
+
+    pornesteTimer();
+    pornestePolling();
+  }catch(e){
+    arataEroare("Eroare de conexiune. Încearcă din nou.");
+    document.getElementById("btnGen").disabled = false;
+    document.getElementById("btnGen").innerText = "Generează codul";
+  }
 }
 
 function pornesteTimer(){
@@ -107,11 +149,16 @@ function pornesteTimer(){
 }
 
 function pornestePolling(){
+  // Polling DOAR cu sessionId, NICIODATA cu codul
   intervalPoll = setInterval(async ()=>{
     try{
-      let res = await fetch(GAS_URL + "?action=check&code=" + codCurent + "&phone=" + telefonCurent);
-      let status = await res.text();
-      if(status === "verificat"){
+      let res = await fetch(API_URL, {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action: "check", sessionId: sessionIdCurent})
+      });
+      let data = await res.json();
+      if(data.status === "VERIFICAT"){
         clearInterval(intervalPoll);
         clearInterval(intervalTimer);
         document.getElementById("codBox").style.display="none";
@@ -121,7 +168,7 @@ function pornestePolling(){
         // window.location.href = "/pagina-dupa-verificare";
       }
     }catch(e){}
-  }, 4000); // intreaba la 4 secunde
+  }, 4000);
 }
 </script>
 </body>
